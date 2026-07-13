@@ -8,7 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
-public interface IPartiesDatabase {
+public interface IPartiesDatabase extends IFriendsDatabase {
 	void updatePlayer(PartyPlayerImpl player);
 	PartyPlayerImpl getPlayer(UUID uuid);
 	

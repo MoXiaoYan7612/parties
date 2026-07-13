@@ -18,6 +18,9 @@ import com.alessiodp.parties.common.players.objects.PartyPlayerImpl;
 import com.alessiodp.parties.common.storage.PartiesDatabaseManager;
 import com.alessiodp.parties.common.storage.file.PartiesYAMLUpgradeManager;
 import com.alessiodp.parties.common.storage.interfaces.IPartiesDatabase;
+import com.alessiodp.parties.common.friends.objects.FriendGroupImpl;
+import com.alessiodp.parties.common.friends.objects.FriendImpl;
+import com.alessiodp.parties.common.friends.objects.FriendRequestImpl;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -276,6 +279,206 @@ public class PartiesYAMLDispatcher extends YAMLDispatcher implements IPartiesDat
 			}
 		}
 		return ret;
+	}
+
+	// Friends storage -------------------------------------------------------
+	@Override
+	public Set<UUID> getFriends(UUID owner) {
+		Set<UUID> ret = new HashSet<>();
+		for (FriendImpl friend : getFriendEntries(owner)) ret.add(friend.getPlayerUUID());
+		return ret;
+	}
+
+	@Override
+	public List<FriendImpl> getFriendEntries(UUID owner) {
+		List<FriendImpl> ret = new ArrayList<>();
+		ConfigurationSection node = database.getYaml().getConfigurationSection("friends");
+		if (node == null) return ret;
+		for (String key : node.getKeys(false)) {
+			String first = node.getString(key + ".first");
+			String second = node.getString(key + ".second");
+			try {
+				UUID a = UUID.fromString(first);
+				UUID b = UUID.fromString(second);
+				UUID friend = owner.equals(a) ? b : (owner.equals(b) ? a : null);
+				if (friend != null) ret.add(new FriendImpl(friend, node.getLong(key + ".created-at", 0L), getFriendNote(owner, friend)));
+			} catch (Exception ignored) {}
+		}
+		return ret;
+	}
+
+	@Override
+	public boolean areFriends(UUID first, UUID second) {
+		return database.getYaml().get("friends." + friendshipKey(first, second)) != null;
+	}
+
+	@Override
+	public void addFriendship(UUID first, UUID second, long createdAt) {
+		ConfigurationSection node = database.getYaml().getConfigurationSection("friends." + friendshipKey(first, second));
+		if (node == null) node = database.getYaml().createSection("friends." + friendshipKey(first, second));
+		node.set("first", first.toString());
+		node.set("second", second.toString());
+		node.set("created-at", createdAt);
+		save();
+	}
+
+	@Override
+	public void removeFriendship(UUID first, UUID second) {
+		database.getYaml().set("friends." + friendshipKey(first, second), null);
+		database.getYaml().set("friend-notes." + first + "." + second, null);
+		database.getYaml().set("friend-notes." + second + "." + first, null);
+		for (FriendGroupImpl group : getFriendGroups(first)) removeMember(group.getId(), first, second);
+		for (FriendGroupImpl group : getFriendGroups(second)) removeMember(group.getId(), second, first);
+		save();
+	}
+
+	@Override
+	public FriendRequestImpl getFriendRequest(UUID sender, UUID receiver) {
+		String path = "friend-requests." + sender + "." + receiver;
+		if (database.getYaml().get(path) == null) return null;
+		return new FriendRequestImpl(sender, receiver, database.getYaml().getLong(path + ".expires-at", 0L));
+	}
+
+	@Override
+	public List<FriendRequestImpl> getIncomingFriendRequests(UUID receiver) {
+		List<FriendRequestImpl> ret = new ArrayList<>();
+		ConfigurationSection node = database.getYaml().getConfigurationSection("friend-requests");
+		if (node == null) return ret;
+		for (String senderString : node.getKeys(false)) {
+			try {
+				UUID sender = UUID.fromString(senderString);
+				FriendRequestImpl request = getFriendRequest(sender, receiver);
+				if (request != null) ret.add(request);
+			} catch (IllegalArgumentException ignored) {}
+		}
+		return ret;
+	}
+
+	@Override
+	public void saveFriendRequest(FriendRequestImpl request) {
+		String path = "friend-requests." + request.getSenderUUID() + "." + request.getReceiverUUID();
+		database.getYaml().set(path + ".expires-at", request.getExpiresAt());
+		save();
+	}
+
+	@Override
+	public void removeFriendRequest(UUID sender, UUID receiver) {
+		database.getYaml().set("friend-requests." + sender + "." + receiver, null);
+		save();
+	}
+
+	@Override
+	public void removeFriendRequestsInvolving(UUID player) {
+		ConfigurationSection node = database.getYaml().getConfigurationSection("friend-requests");
+		if (node == null) return;
+		for (String sender : new HashSet<>(node.getKeys(false))) {
+			if (sender.equals(player.toString())) {
+				database.getYaml().set("friend-requests." + sender, null);
+			} else {
+				database.getYaml().set("friend-requests." + sender + "." + player, null);
+			}
+		}
+		save();
+	}
+
+	@Override
+	public boolean isFriendBlocked(UUID owner, UUID target) {
+		return database.getYaml().getBoolean("friend-blocks." + owner + "." + target, false);
+	}
+
+	@Override
+	public void setFriendBlocked(UUID owner, UUID target, boolean blocked) {
+		database.getYaml().set("friend-blocks." + owner + "." + target, blocked ? true : null);
+		save();
+	}
+
+	@Override
+	public boolean isFriendDoNotDisturb(UUID owner) {
+		return database.getYaml().getBoolean("friend-settings." + owner + ".dnd", false);
+	}
+
+	@Override
+	public void setFriendDoNotDisturb(UUID owner, boolean enabled) {
+		database.getYaml().set("friend-settings." + owner + ".dnd", enabled ? true : null);
+		save();
+	}
+
+	@Override
+	public String getFriendNote(UUID owner, UUID friend) {
+		return database.getYaml().getString("friend-notes." + owner + "." + friend, null);
+	}
+
+	@Override
+	public void setFriendNote(UUID owner, UUID friend, String note) {
+		database.getYaml().set("friend-notes." + owner + "." + friend, note);
+		save();
+	}
+
+	@Override
+	public List<FriendGroupImpl> getFriendGroups(UUID owner) {
+		List<FriendGroupImpl> ret = new ArrayList<>();
+		ConfigurationSection node = database.getYaml().getConfigurationSection("friend-groups." + owner);
+		if (node == null) return ret;
+		for (String idString : node.getKeys(false)) {
+			try {
+				UUID id = UUID.fromString(idString);
+				ConfigurationSection group = node.getConfigurationSection(idString);
+				if (group == null) continue;
+				Set<UUID> members = new LinkedHashSet<>();
+				for (String member : group.getStringList("members")) {
+					try { members.add(UUID.fromString(member)); } catch (IllegalArgumentException ignored) {}
+				}
+				ret.add(new FriendGroupImpl(id, owner, group.getString("name", ""), members));
+			} catch (IllegalArgumentException ignored) {}
+		}
+		return ret;
+	}
+
+	@Override
+	public FriendGroupImpl getFriendGroup(UUID owner, UUID groupId) {
+		for (FriendGroupImpl group : getFriendGroups(owner)) {
+			if (group.getId().equals(groupId)) return group;
+		}
+		return null;
+	}
+
+	@Override
+	public void saveFriendGroup(FriendGroupImpl group) {
+		String path = "friend-groups." + group.getOwnerUUID() + "." + group.getId();
+		database.getYaml().set(path + ".name", group.getName());
+		List<String> members = new ArrayList<>();
+		for (UUID member : group.getMembers()) members.add(member.toString());
+		database.getYaml().set(path + ".members", members);
+		save();
+	}
+
+	@Override
+	public void removeFriendGroup(UUID owner, UUID groupId) {
+		database.getYaml().set("friend-groups." + owner + "." + groupId, null);
+		save();
+	}
+
+	@Override
+	public void moveFriendToGroup(UUID owner, UUID friend, UUID groupId) {
+		for (FriendGroupImpl group : getFriendGroups(owner)) removeMember(group.getId(), owner, friend);
+		String path = "friend-groups." + owner + "." + groupId + ".members";
+		List<String> members = database.getYaml().getStringList(path);
+		if (!members.contains(friend.toString())) members.add(friend.toString());
+		database.getYaml().set(path, members);
+		save();
+	}
+
+	private void removeMember(UUID groupId, UUID owner, UUID friend) {
+		String path = "friend-groups." + owner + "." + groupId + ".members";
+		List<String> members = database.getYaml().getStringList(path);
+		members.remove(friend.toString());
+		database.getYaml().set(path, members.isEmpty() ? null : members);
+	}
+
+	private String friendshipKey(UUID first, UUID second) {
+		String a = first.toString();
+		String b = second.toString();
+		return a.compareTo(b) < 0 ? a + "_" + b : b + "_" + a;
 	}
 	
 	private PartyPlayerImpl getPlayerFromNode(ConfigurationSection node) {

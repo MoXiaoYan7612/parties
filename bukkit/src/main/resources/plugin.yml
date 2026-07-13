@@ -4,7 +4,6 @@ author: ${plugin.author}
 website: ${plugin.website}
 version: ${plugin.version}
 main: com.alessiodp.parties.bukkit.bootstrap.BukkitPartiesBootstrap
-api-version: 1.13
 softdepend: [dynmap, LastLoginAPI, PlaceholderAPI, Skript]
 permissions:
   parties.user.accept:
@@ -77,6 +76,16 @@ permissions:
     description: Allow access to /party tag
   parties.user.teleport:
     description: Allow access to /party teleport
+  parties.user.menu:
+    description: Allow access to the Parties menu
+  parties.user.friends:
+    description: Allow access to the friends menu
+  parties.user.friends.request:
+    description: Allow sending and handling friend requests
+  parties.user.friends.message:
+    description: Allow sending private messages to friends
+  parties.user.friends.teleport:
+    description: Allow sending friend teleport requests
   parties.user.claim:
     description: Allow access to /party claim with GriefPrevention
   parties.admin.alerts:
@@ -131,6 +140,10 @@ permissions:
     description: Allow access to /party version
   parties.admin.vault.bypass:
     description: Bypass commands that have a price
+  parties.admin.menu:
+    description: Allow access to the Parties administrative menu
+  parties.admin.friends:
+    description: Allow administration of friends data
 
   parties.user.*:
     default: op
@@ -164,6 +177,11 @@ permissions:
       parties.user.sethome: true
       parties.user.tag: true
       parties.user.teleport: true
+      parties.user.menu: true
+      parties.user.friends: true
+      parties.user.friends.request: true
+      parties.user.friends.message: true
+      parties.user.friends.teleport: true
       parties.user.claim: true
   parties.admin.*:
     default: op
@@ -195,3 +213,5 @@ permissions:
       parties.admin.tag.others: true
       parties.admin.version: true
       parties.admin.vault.bypass: true
+      parties.admin.menu: true
+      parties.admin.friends: true

@@ -1,6 +1,5 @@
 package com.alessiodp.parties.bukkit.listeners;
 
-import com.alessiodp.core.bukkit.user.BukkitUser;
 import com.alessiodp.parties.api.interfaces.PartyPlayer;
 import com.alessiodp.parties.bukkit.configuration.data.BukkitConfigMain;
 import com.alessiodp.parties.bukkit.configuration.data.BukkitMessages;
@@ -10,6 +9,7 @@ import com.alessiodp.parties.common.configuration.PartiesConstants;
 import com.alessiodp.parties.common.configuration.data.ConfigMain;
 import com.alessiodp.parties.common.parties.objects.PartyImpl;
 import com.alessiodp.parties.common.players.objects.PartyPlayerImpl;
+import com.alessiodp.parties.bukkit.utils.BukkitCompatibility;
 import lombok.RequiredArgsConstructor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -30,8 +30,7 @@ public class BukkitFollowListener implements Listener {
 	public void onEntityPortalEvent(PlayerPortalEvent event) {
 		if (!event.isCancelled()) {
 			BukkitPartyPlayerImpl pp = (BukkitPartyPlayerImpl) plugin.getPlayerManager().getPlayer(event.getPlayer().getUniqueId());
-			
-			if (pp.isPortalPause()) {
+			if (pp != null && pp.isPortalPause()) {
 				event.setCancelled(true);
 			}
 		}
@@ -40,56 +39,46 @@ public class BukkitFollowListener implements Listener {
 	@EventHandler (ignoreCancelled = true)
 	public void onChangeWorld(PlayerChangedWorldEvent event) {
 		if (BukkitConfigMain.ADDITIONAL_FOLLOW_ENABLE) {
-			// Make it async
-			Player bukkitPlayer = event.getPlayer();
+			final java.util.UUID leaderId = event.getPlayer().getUniqueId();
+			final World previousWorld = event.getFrom();
 			plugin.getScheduler().scheduleAsyncLater(() -> {
-				if (allowedWorld(event.getPlayer().getWorld().getName())) {
-					PartyPlayerImpl player = plugin.getPlayerManager().getPlayer(event.getPlayer().getUniqueId());
-					PartyImpl party = plugin.getPartyManager().getParty(player.getPartyId());
-					if (party != null
-							&& party.isFollowEnabled()
-							&& (party.getLeader() != null && party.getLeader().equals(player.getPlayerUUID()))) {
-						// Let other players follow him
-						sendMembers(party, player, bukkitPlayer, event.getFrom());
+				plugin.getScheduler().getSyncExecutor().execute(() -> {
+					Player bukkitPlayer = Bukkit.getPlayer(leaderId);
+					if (bukkitPlayer != null && allowedWorld(bukkitPlayer.getWorld().getName())) {
+						PartyPlayerImpl player = plugin.getPlayerManager().getPlayer(leaderId);
+						PartyImpl party = player == null ? null : plugin.getPartyManager().getParty(player.getPartyId());
+						if (player != null && party != null
+									&& party.isFollowEnabled()
+									&& (party.getLeader() != null && party.getLeader().equals(player.getPlayerUUID()))) {
+							sendMembers(party, player, bukkitPlayer, previousWorld);
+						}
 					}
-				}
+				});
 			}, ConfigMain.ADDITIONAL_FOLLOW_DELAY, TimeUnit.MILLISECONDS);
 		}
 	}
 	
 	private void sendMembers(PartyImpl party, PartyPlayerImpl player, Player bukkitPlayer, World oldWorld) {
 		for (PartyPlayer member : party.getOnlineMembers(true)) {
-			BukkitUser memberUser = (BukkitUser) plugin.getPlayer(member.getPlayerUUID());
-			if (memberUser != null) {
-				Player bukkitMember = Bukkit.getPlayer(member.getPlayerUUID());
-				if (bukkitMember != null
-						&& !bukkitMember.getUniqueId().equals(bukkitPlayer.getUniqueId())
-						&& bukkitMember.getWorld().equals(oldWorld)) {
-					plugin.getScheduler().getSyncExecutor().execute(() -> {
-						((BukkitPartyPlayerImpl) member).setPortalPause(true);
-						
-						plugin.getScheduler().scheduleAsyncLater(() -> {
-							((BukkitPartyPlayerImpl) member).setPortalPause(false);
-						}, BukkitConfigMain.ADDITIONAL_FOLLOW_TIMEOUT * 50L, TimeUnit.MILLISECONDS);
-						
-						((BukkitPartyPlayerImpl) member).sendMessage(plugin.getMessageUtils().convertPlaceholders(BukkitMessages.OTHER_FOLLOW_WORLD
-								.replace("%world%", bukkitPlayer.getWorld().getName()), player, party));
-						
-						Location destination = BukkitConfigMain.ADDITIONAL_FOLLOW_TELEPORT_TO_SAME_LOCATION ? bukkitPlayer.getLocation() : bukkitPlayer.getWorld().getSpawnLocation();
-						
-						memberUser.teleportAsync(destination).thenRun(() -> {
-							if (BukkitConfigMain.ADDITIONAL_FOLLOW_PERFORMCMD_ENABLE) {
-								// Schedule it later
-								plugin.getScheduler().scheduleAsyncLater(() -> {
-									for (String command : BukkitConfigMain.ADDITIONAL_FOLLOW_PERFORMCMD_COMMANDS) {
-										plugin.getScheduler().getSyncExecutor().execute(() -> bukkitMember.performCommand(plugin.getMessageUtils().convertPlaceholders(command, (PartyPlayerImpl) member, party)));
-									}
-								}, BukkitConfigMain.ADDITIONAL_FOLLOW_PERFORMCMD_DELAY, TimeUnit.MILLISECONDS);
-							}
-						});
-					});
+			Player bukkitMember = Bukkit.getPlayer(member.getPlayerUUID());
+			if (bukkitMember == null
+					|| bukkitMember.getUniqueId().equals(bukkitPlayer.getUniqueId())
+					|| !bukkitMember.getWorld().equals(oldWorld)) continue;
+			plugin.getScheduler().getSyncExecutor().execute(() -> {
+				((BukkitPartyPlayerImpl) member).setPortalPause(true);
+				plugin.getScheduler().scheduleAsyncLater(() -> plugin.getScheduler().getSyncExecutor().execute(() -> ((BukkitPartyPlayerImpl) member).setPortalPause(false)),
+						BukkitConfigMain.ADDITIONAL_FOLLOW_TIMEOUT * 50L, TimeUnit.MILLISECONDS);
+				((BukkitPartyPlayerImpl) member).sendMessage(plugin.getMessageUtils().convertPlaceholders(BukkitMessages.OTHER_FOLLOW_WORLD
+						.replace("%world%", bukkitPlayer.getWorld().getName()), player, party));
+				Location destination = BukkitConfigMain.ADDITIONAL_FOLLOW_TELEPORT_TO_SAME_LOCATION ? bukkitPlayer.getLocation() : bukkitPlayer.getWorld().getSpawnLocation();
+				if (BukkitCompatibility.teleport(bukkitMember, destination) && BukkitConfigMain.ADDITIONAL_FOLLOW_PERFORMCMD_ENABLE) {
+					plugin.getScheduler().scheduleAsyncLater(() -> plugin.getScheduler().getSyncExecutor().execute(() -> {
+						for (String command : BukkitConfigMain.ADDITIONAL_FOLLOW_PERFORMCMD_COMMANDS) {
+							bukkitMember.performCommand(plugin.getMessageUtils().convertPlaceholders(command, (PartyPlayerImpl) member, party));
+						}
+					}), BukkitConfigMain.ADDITIONAL_FOLLOW_PERFORMCMD_DELAY, TimeUnit.MILLISECONDS);
 				}
-			}
+			});
 		}
 	}
 	

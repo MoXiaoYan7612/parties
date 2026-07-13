@@ -6,6 +6,7 @@ import com.alessiodp.core.common.messaging.MessageChannel;
 import com.alessiodp.parties.api.enums.DeleteCause;
 import com.alessiodp.parties.api.enums.JoinCause;
 import com.alessiodp.parties.api.enums.LeaveCause;
+import com.alessiodp.parties.api.enums.FriendAction;
 import com.alessiodp.parties.bukkit.configuration.data.BukkitConfigMain;
 import com.alessiodp.parties.bukkit.messaging.bungee.BukkitPartiesBungeecordDispatcher;
 import com.alessiodp.parties.common.configuration.data.ConfigMain;
@@ -38,8 +39,19 @@ public class BukkitPartiesMessageDispatcher extends BukkitMessageDispatcher {
 	public void sendUpdatePlayer(@NotNull PartyPlayerImpl partyPlayer) {
 		if (ConfigMain.PARTIES_BUNGEECORD_PACKETS_PLAYER_SYNC) {
 			sendPacketToBungeecord(makePacket(PartiesPacket.PacketType.UPDATE_PLAYER)
-					.setPlayer(partyPlayer.getPartyId()));
+					.setPlayer(partyPlayer.getPlayerUUID()));
 		}
+	}
+
+	/** Send a validated GUI social action to the BungeeCord/Velocity authority. */
+	public void sendFriendAction(@NotNull FriendAction action, @NotNull UUID actor, @Nullable UUID target, @Nullable String text, boolean bool) {
+		PartiesPacket packet = makePacket(PartiesPacket.PacketType.FRIEND_ACTION)
+				.setPlayer(actor)
+				.setSecondaryPlayer(target)
+				.setText(text)
+				.setBool(bool)
+				.setCause(action);
+		sendPacketToBungeecord(packet);
 	}
 	
 	public void sendCreateParty(@NotNull PartyImpl party, @Nullable PartyPlayerImpl leader) {

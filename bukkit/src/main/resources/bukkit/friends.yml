@@ -1,0 +1,24 @@
+friends:
+  enable: true
+  # -1 disables the limit
+  limit: -1
+  request:
+    timeout: 60
+    cooldown: 5
+  note:
+    maximum-length: 32
+  groups:
+    limit: 12
+    minimum-length: 1
+    maximum-length: 16
+    allowed-characters: '[a-zA-Z0-9 _-]+'
+  private-message:
+    cooldown: 0
+    maximum-length: 256
+  teleport:
+    cooldown: 30
+  input:
+    timeout: 45
+
+dont-edit-this:
+  version: 2

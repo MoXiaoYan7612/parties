@@ -25,6 +25,7 @@ import com.alessiodp.parties.bukkit.listeners.BukkitChatListener;
 import com.alessiodp.parties.bukkit.listeners.BukkitFollowListener;
 import com.alessiodp.parties.bukkit.listeners.BukkitJoinLeaveListener;
 import com.alessiodp.parties.bukkit.utils.BukkitMessageUtils;
+import com.alessiodp.parties.bukkit.menus.BukkitMenuManager;
 import com.alessiodp.parties.common.configuration.PartiesConstants;
 import com.alessiodp.parties.common.players.objects.PartyPlayerImpl;
 import lombok.Getter;
@@ -33,6 +34,7 @@ import org.bukkit.plugin.PluginManager;
 
 public class BukkitPartiesPlugin extends PartiesPlugin {
 	@Getter private final int bstatsId = PartiesConstants.PLUGIN_BSTATS_BUKKIT_ID;
+	@Getter private BukkitMenuManager menuManager;
 	
 	public BukkitPartiesPlugin(ADPBootstrap bootstrap) {
 		super(bootstrap);
@@ -62,6 +64,7 @@ public class BukkitPartiesPlugin extends PartiesPlugin {
 		addonManager = new BukkitPartiesAddonManager(this);
 		economyManager = new BukkitEconomyManager(this);
 		eventManager = new BukkitEventManager(this);
+		menuManager = new BukkitMenuManager(this);
 		
 		super.postHandle();
 		
@@ -91,11 +94,13 @@ public class BukkitPartiesPlugin extends PartiesPlugin {
 		pm.registerEvents(new BukkitFightListener(this), ((Plugin) getBootstrap()));
 		pm.registerEvents(new BukkitFollowListener(this), ((Plugin) getBootstrap()));
 		pm.registerEvents(new BukkitJoinLeaveListener(this), ((Plugin) getBootstrap()));
+		getMenuManager().registerListeners();
 	}
 	
 	@Override
 	public void reloadConfiguration() {
 		super.reloadConfiguration();
+		if (getMenuManager() != null) getMenuManager().reload();
 		
 		if (isBungeeCordEnabled()) {
 			if (BukkitConfigMain.PARTIES_BUNGEECORD_PACKETS_CONFIG_SYNC)

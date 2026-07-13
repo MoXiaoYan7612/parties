@@ -5,6 +5,7 @@ import com.alessiodp.parties.common.configuration.PartiesConfigurationManager;
 import com.alessiodp.parties.velocity.configuration.data.VelocityConfigMain;
 import com.alessiodp.parties.velocity.configuration.data.VelocityConfigParties;
 import com.alessiodp.parties.velocity.configuration.data.VelocityMessages;
+import com.alessiodp.parties.velocity.configuration.data.VelocityConfigFriends;
 import com.alessiodp.parties.velocity.messaging.VelocityPartiesMessageDispatcher;
 
 public class VelocityPartiesConfigurationManager extends PartiesConfigurationManager {
@@ -15,6 +16,7 @@ public class VelocityPartiesConfigurationManager extends PartiesConfigurationMan
 		getConfigs().add(new VelocityMessages(plugin));
 		getConfigs().add(new VelocityConfigMain(plugin));
 		getConfigs().add(new VelocityConfigParties(plugin));
+		getConfigs().add(new VelocityConfigFriends(plugin));
 	}
 	
 	public void makeConfigsSync() {

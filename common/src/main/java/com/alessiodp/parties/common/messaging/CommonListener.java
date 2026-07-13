@@ -119,7 +119,7 @@ public class CommonListener {
 		if (party != null) {
 			if (load)
 				plugin.getPlayerManager().reloadPlayer(playerId);
-			PartyPlayerImpl leader = plugin.getPlayerManager().getPlayer(partyId);
+			PartyPlayerImpl leader = playerId != null ? plugin.getPlayerManager().getPlayer(playerId) : null;
 			
 			IPartyPostCreateEvent partiesPostCreateEvent = plugin.getEventManager().preparePartyPostCreateEvent(leader, party);
 			plugin.getEventManager().callEvent(partiesPostCreateEvent);

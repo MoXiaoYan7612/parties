@@ -1,0 +1,22 @@
+menus:
+  enable: true
+  input:
+    timeout: 45
+  main:
+    title: '&8Parties'
+    rows: 3
+    slots: { party: 11, friends: 13, settings: 15, admin: 26 }
+  friends:
+    title: '&8Friends'
+    rows: 6
+    page-slots: [10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34]
+  items:
+    party: { material: NETHER_STAR, name: '&bParty', lore: ['&7Open party controls'] }
+    friends: { material: SKULL_ITEM, data: 3, name: '&aFriends', lore: ['&7Manage your friends'] }
+    settings: { material: REDSTONE_COMPARATOR, name: '&eSettings', lore: ['&7Social settings'] }
+    admin: { material: COMMAND, name: '&cAdmin', lore: ['&7Administrative controls'] }
+    back: { material: ARROW, name: '&eBack' }
+    next: { material: ARROW, name: '&aNext page' }
+    previous: { material: ARROW, name: '&aPrevious page' }
+dont-edit-this:
+  version: 1

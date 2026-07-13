@@ -107,6 +107,10 @@ public class PartiesPacket extends ADPPacket {
 		
 		// Actions fields
 		ADD_HOME, HOME_TELEPORT, TELEPORT, EXPERIENCE, LEVEL_UP,
+
+		// FRIEND_ACTION contains a FriendAction in cause and only carries
+		// UUID/text/boolean values; proxy listeners validate every action.
+		FRIEND_ACTION,
 		
 		// Config packets
 		CONFIGS, REQUEST_CONFIGS, DEBUG_BUNGEECORD,

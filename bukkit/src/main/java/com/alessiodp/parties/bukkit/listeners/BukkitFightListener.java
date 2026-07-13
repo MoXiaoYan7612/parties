@@ -18,16 +18,10 @@ import com.alessiodp.parties.api.events.bukkit.unique.BukkitPartiesFriendlyFireB
 import com.alessiodp.parties.api.events.bukkit.unique.BukkitPartiesPotionsFriendlyFireBlockedEvent;
 import lombok.RequiredArgsConstructor;
 import org.bukkit.entity.Animals;
-import org.bukkit.entity.Arrow;
-import org.bukkit.entity.FishHook;
-import org.bukkit.entity.SpectralArrow;
-import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
-import org.bukkit.entity.Snowball;
-import org.bukkit.entity.Trident;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityCombustByEntityEvent;
@@ -50,22 +44,15 @@ public class BukkitFightListener implements Listener {
 			DamageType type = DamageType.UNSUPPORTED;
 			if (event.getDamager() instanceof Player)
 				type = DamageType.PLAYER;
-			else if (event.getDamager() instanceof Arrow)
-				type = DamageType.ARROW;
-			else if (event.getDamager() instanceof EnderPearl)
-				type = DamageType.ENDERPEARL;
-			else if (event.getDamager() instanceof FishHook && BukkitConfigParties.ADDITIONAL_FRIENDLYFIRE_PREVENT_FISH_HOOK)
-				type = DamageType.FISH_HOOK;
-			else if (event.getDamager() instanceof Snowball)
-				type = DamageType.SNOWBALL;
-			try {
-				if (event.getDamager() instanceof SpectralArrow)
-					type = DamageType.SPECTRAL_ARROW;
-			} catch (NoClassDefFoundError ignored) {}
-			try {
-				if (event.getDamager() instanceof Trident)
-					type = DamageType.TRIDENT;
-			} catch (NoClassDefFoundError ignored) {}
+			else if (event.getDamager() instanceof Projectile) {
+				String projectile = event.getDamager().getType().name();
+				if ("ARROW".equals(projectile)) type = DamageType.ARROW;
+				else if ("ENDER_PEARL".equals(projectile)) type = DamageType.ENDERPEARL;
+				else if ("FISHING_HOOK".equals(projectile) && BukkitConfigParties.ADDITIONAL_FRIENDLYFIRE_PREVENT_FISH_HOOK) type = DamageType.FISH_HOOK;
+				else if ("SNOWBALL".equals(projectile)) type = DamageType.SNOWBALL;
+				else if ("SPECTRAL_ARROW".equals(projectile)) type = DamageType.SPECTRAL_ARROW;
+				else if ("TRIDENT".equals(projectile)) type = DamageType.TRIDENT;
+			}
 			
 			if (!type.equals(DamageType.UNSUPPORTED)) {
 				ProjectileSource shooterSource;
@@ -74,32 +61,12 @@ public class BukkitFightListener implements Listener {
 					attacker = (Player) event.getDamager();
 					break;
 				case ARROW:
-					shooterSource = ((Arrow) event.getDamager()).getShooter();
-					if (shooterSource instanceof Player)
-						attacker = (Player) shooterSource;
-					break;
 				case ENDERPEARL:
-					shooterSource = ((EnderPearl) event.getDamager()).getShooter();
-					if (shooterSource instanceof Player)
-						attacker = (Player) shooterSource;
-					break;
 				case FISH_HOOK:
-					shooterSource = ((FishHook) event.getDamager()).getShooter();
-					if (shooterSource instanceof Player)
-						attacker = (Player) shooterSource;
-					break;
 				case SNOWBALL:
-					shooterSource = ((Snowball)event.getDamager()).getShooter();
-					if (shooterSource instanceof Player)
-						attacker = (Player) shooterSource;
-					break;
 				case SPECTRAL_ARROW:
-					shooterSource = ((SpectralArrow) event.getDamager()).getShooter();
-					if (shooterSource instanceof Player)
-						attacker = (Player) shooterSource;
-					break;
 				case TRIDENT:
-					shooterSource = ((Trident) event.getDamager()).getShooter();
+					shooterSource = ((Projectile) event.getDamager()).getShooter();
 					if (shooterSource instanceof Player)
 						attacker = (Player) shooterSource;
 					break;

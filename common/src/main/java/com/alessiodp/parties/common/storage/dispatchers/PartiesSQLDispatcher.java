@@ -25,9 +25,14 @@ import com.alessiodp.parties.common.storage.sql.dao.players.H2PlayersDao;
 import com.alessiodp.parties.common.storage.sql.dao.players.PlayersDao;
 import com.alessiodp.parties.common.storage.sql.dao.players.PostgreSQLPlayersDao;
 import com.alessiodp.parties.common.storage.sql.dao.players.SQLitePlayersDao;
+import com.alessiodp.parties.common.friends.objects.FriendGroupImpl;
+import com.alessiodp.parties.common.friends.objects.FriendImpl;
+import com.alessiodp.parties.common.friends.objects.FriendRequestImpl;
 import org.jdbi.v3.core.Handle;
 
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -121,6 +126,7 @@ public class PartiesSQLDispatcher extends SQLDispatcher implements IPartiesDatab
 				break;
 		}
 		ret.add("2__Added_open.sql");
+		ret.add("3__Friends.sql");
 		return ret;
 	}
 	
@@ -249,6 +255,234 @@ public class PartiesSQLDispatcher extends SQLDispatcher implements IPartiesDatab
 			party.setAccessible(false);
 		}
 		return ret;
+	}
+
+	// Friends storage -------------------------------------------------------
+	@Override
+	public Set<UUID> getFriends(UUID owner) {
+		Set<UUID> ret = new LinkedHashSet<>();
+		for (FriendImpl friend : getFriendEntries(owner)) ret.add(friend.getPlayerUUID());
+		return ret;
+	}
+
+	@Override
+	public List<FriendImpl> getFriendEntries(UUID owner) {
+		return connectionFactory.getJdbi().withHandle(handle -> {
+			List<FriendImpl> ret = new ArrayList<>();
+			String friends = socialTable("friends");
+			String notes = socialTable("friend_notes");
+			String query = "SELECT CASE WHEN f.player_one = :owner THEN f.player_two ELSE f.player_one END AS friend, f.created_at, n.note " +
+					"FROM " + friends + " f LEFT JOIN " + notes + " n ON n.owner = :owner AND n.friend = CASE WHEN f.player_one = :owner THEN f.player_two ELSE f.player_one END " +
+					"WHERE f.player_one = :owner OR f.player_two = :owner";
+			for (Map<String, Object> row : handle.createQuery(query).bind("owner", owner.toString()).mapToMap().list()) {
+				try { ret.add(new FriendImpl(UUID.fromString(String.valueOf(row.get("friend"))), ((Number) row.get("created_at")).longValue(), (String) row.get("note"))); }
+				catch (IllegalArgumentException ignored) {}
+			}
+			return ret;
+		});
+	}
+
+	@Override
+	public boolean areFriends(UUID first, UUID second) {
+		String[] pair = friendshipPair(first, second);
+		return connectionFactory.getJdbi().withHandle(handle -> handle.createQuery("SELECT COUNT(*) FROM " + socialTable("friends") + " WHERE player_one = :first AND player_two = :second")
+				.bind("first", pair[0]).bind("second", pair[1]).mapTo(Integer.class).one() > 0);
+	}
+
+	@Override
+	public void addFriendship(UUID first, UUID second, long createdAt) {
+		String[] pair = friendshipPair(first, second);
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			handle.createUpdate("DELETE FROM " + socialTable("friends") + " WHERE player_one = :first AND player_two = :second")
+					.bind("first", pair[0]).bind("second", pair[1]).execute();
+			handle.createUpdate("INSERT INTO " + socialTable("friends") + " (player_one, player_two, created_at) VALUES (:first, :second, :created)")
+					.bind("first", pair[0]).bind("second", pair[1]).bind("created", createdAt).execute();
+		});
+	}
+
+	@Override
+	public void removeFriendship(UUID first, UUID second) {
+		String[] pair = friendshipPair(first, second);
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			handle.createUpdate("DELETE FROM " + socialTable("friends") + " WHERE player_one = :first AND player_two = :second")
+					.bind("first", pair[0]).bind("second", pair[1]).execute();
+			handle.createUpdate("DELETE FROM " + socialTable("friend_notes") + " WHERE (owner = :first AND friend = :second) OR (owner = :second AND friend = :first)")
+					.bind("first", first.toString()).bind("second", second.toString()).execute();
+			removeFriendFromGroups(handle, first, second);
+			removeFriendFromGroups(handle, second, first);
+		});
+	}
+
+	@Override
+	public FriendRequestImpl getFriendRequest(UUID sender, UUID receiver) {
+		return connectionFactory.getJdbi().withHandle(handle -> {
+			List<Map<String, Object>> rows = handle.createQuery("SELECT expires_at FROM " + socialTable("friend_requests") + " WHERE sender = :sender AND receiver = :receiver")
+					.bind("sender", sender.toString()).bind("receiver", receiver.toString()).mapToMap().list();
+			if (rows.isEmpty()) return null;
+			return new FriendRequestImpl(sender, receiver, ((Number) rows.get(0).get("expires_at")).longValue());
+		});
+	}
+
+	@Override
+	public List<FriendRequestImpl> getIncomingFriendRequests(UUID receiver) {
+		return connectionFactory.getJdbi().withHandle(handle -> {
+			List<FriendRequestImpl> ret = new ArrayList<>();
+			for (Map<String, Object> row : handle.createQuery("SELECT sender, expires_at FROM " + socialTable("friend_requests") + " WHERE receiver = :receiver")
+					.bind("receiver", receiver.toString()).mapToMap().list()) {
+				try { ret.add(new FriendRequestImpl(UUID.fromString(String.valueOf(row.get("sender"))), receiver, ((Number) row.get("expires_at")).longValue())); }
+				catch (IllegalArgumentException ignored) {}
+			}
+			return ret;
+		});
+	}
+
+	@Override
+	public void saveFriendRequest(FriendRequestImpl request) {
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			handle.createUpdate("DELETE FROM " + socialTable("friend_requests") + " WHERE sender = :sender AND receiver = :receiver")
+					.bind("sender", request.getSenderUUID().toString()).bind("receiver", request.getReceiverUUID().toString()).execute();
+			handle.createUpdate("INSERT INTO " + socialTable("friend_requests") + " (sender, receiver, expires_at) VALUES (:sender, :receiver, :expires)")
+					.bind("sender", request.getSenderUUID().toString()).bind("receiver", request.getReceiverUUID().toString()).bind("expires", request.getExpiresAt()).execute();
+		});
+	}
+
+	@Override
+	public void removeFriendRequest(UUID sender, UUID receiver) {
+		connectionFactory.getJdbi().useHandle(handle -> handle.createUpdate("DELETE FROM " + socialTable("friend_requests") + " WHERE sender = :sender AND receiver = :receiver")
+				.bind("sender", sender.toString()).bind("receiver", receiver.toString()).execute());
+	}
+
+	@Override
+	public void removeFriendRequestsInvolving(UUID player) {
+		connectionFactory.getJdbi().useHandle(handle -> handle.createUpdate("DELETE FROM " + socialTable("friend_requests") + " WHERE sender = :player OR receiver = :player")
+				.bind("player", player.toString()).execute());
+	}
+
+	@Override
+	public boolean isFriendBlocked(UUID owner, UUID target) {
+		return connectionFactory.getJdbi().withHandle(handle -> handle.createQuery("SELECT COUNT(*) FROM " + socialTable("friend_blocks") + " WHERE owner = :owner AND blocked = :target")
+				.bind("owner", owner.toString()).bind("target", target.toString()).mapTo(Integer.class).one() > 0);
+	}
+
+	@Override
+	public void setFriendBlocked(UUID owner, UUID target, boolean blocked) {
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			handle.createUpdate("DELETE FROM " + socialTable("friend_blocks") + " WHERE owner = :owner AND blocked = :target")
+					.bind("owner", owner.toString()).bind("target", target.toString()).execute();
+			if (blocked) handle.createUpdate("INSERT INTO " + socialTable("friend_blocks") + " (owner, blocked) VALUES (:owner, :target)")
+					.bind("owner", owner.toString()).bind("target", target.toString()).execute();
+		});
+	}
+
+	@Override
+	public boolean isFriendDoNotDisturb(UUID owner) {
+		return connectionFactory.getJdbi().withHandle(handle -> {
+			List<Map<String, Object>> rows = handle.createQuery("SELECT dnd FROM " + socialTable("friend_settings") + " WHERE owner = :owner")
+					.bind("owner", owner.toString()).mapToMap().list();
+			return !rows.isEmpty() && ((Number) rows.get(0).get("dnd")).intValue() != 0;
+		});
+	}
+
+	@Override
+	public void setFriendDoNotDisturb(UUID owner, boolean enabled) {
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			handle.createUpdate("DELETE FROM " + socialTable("friend_settings") + " WHERE owner = :owner").bind("owner", owner.toString()).execute();
+			if (enabled) handle.createUpdate("INSERT INTO " + socialTable("friend_settings") + " (owner, dnd) VALUES (:owner, 1)").bind("owner", owner.toString()).execute();
+		});
+	}
+
+	@Override
+	public String getFriendNote(UUID owner, UUID friend) {
+		return connectionFactory.getJdbi().withHandle(handle -> {
+			List<Map<String, Object>> rows = handle.createQuery("SELECT note FROM " + socialTable("friend_notes") + " WHERE owner = :owner AND friend = :friend")
+					.bind("owner", owner.toString()).bind("friend", friend.toString()).mapToMap().list();
+			return rows.isEmpty() ? null : (String) rows.get(0).get("note");
+		});
+	}
+
+	@Override
+	public void setFriendNote(UUID owner, UUID friend, String note) {
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			handle.createUpdate("DELETE FROM " + socialTable("friend_notes") + " WHERE owner = :owner AND friend = :friend")
+					.bind("owner", owner.toString()).bind("friend", friend.toString()).execute();
+			if (note != null && !note.isEmpty()) handle.createUpdate("INSERT INTO " + socialTable("friend_notes") + " (owner, friend, note) VALUES (:owner, :friend, :note)")
+					.bind("owner", owner.toString()).bind("friend", friend.toString()).bind("note", note).execute();
+		});
+	}
+
+	@Override
+	public List<FriendGroupImpl> getFriendGroups(UUID owner) {
+		return connectionFactory.getJdbi().withHandle(handle -> {
+			List<FriendGroupImpl> ret = new ArrayList<>();
+			for (Map<String, Object> row : handle.createQuery("SELECT id, name FROM " + socialTable("friend_groups") + " WHERE owner = :owner ORDER BY name")
+					.bind("owner", owner.toString()).mapToMap().list()) {
+				try {
+					UUID id = UUID.fromString(String.valueOf(row.get("id")));
+					Set<UUID> members = new LinkedHashSet<>();
+					for (Map<String, Object> member : handle.createQuery("SELECT friend FROM " + socialTable("friend_group_members") + " WHERE group_id = :group")
+							.bind("group", id.toString()).mapToMap().list()) {
+						try { members.add(UUID.fromString(String.valueOf(member.get("friend")))); } catch (IllegalArgumentException ignored) {}
+					}
+					ret.add(new FriendGroupImpl(id, owner, String.valueOf(row.get("name")), members));
+				} catch (IllegalArgumentException ignored) {}
+			}
+			return ret;
+		});
+	}
+
+	@Override
+	public FriendGroupImpl getFriendGroup(UUID owner, UUID groupId) {
+		for (FriendGroupImpl group : getFriendGroups(owner)) if (group.getId().equals(groupId)) return group;
+		return null;
+	}
+
+	@Override
+	public void saveFriendGroup(FriendGroupImpl group) {
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			handle.createUpdate("DELETE FROM " + socialTable("friend_groups") + " WHERE id = :id AND owner = :owner")
+					.bind("id", group.getId().toString()).bind("owner", group.getOwnerUUID().toString()).execute();
+			handle.createUpdate("INSERT INTO " + socialTable("friend_groups") + " (id, owner, name) VALUES (:id, :owner, :name)")
+					.bind("id", group.getId().toString()).bind("owner", group.getOwnerUUID().toString()).bind("name", group.getName()).execute();
+			handle.createUpdate("DELETE FROM " + socialTable("friend_group_members") + " WHERE group_id = :id").bind("id", group.getId().toString()).execute();
+			for (UUID friend : group.getMembers()) handle.createUpdate("INSERT INTO " + socialTable("friend_group_members") + " (group_id, friend) VALUES (:id, :friend)")
+					.bind("id", group.getId().toString()).bind("friend", friend.toString()).execute();
+		});
+	}
+
+	@Override
+	public void removeFriendGroup(UUID owner, UUID groupId) {
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			handle.createUpdate("DELETE FROM " + socialTable("friend_group_members") + " WHERE group_id = :id").bind("id", groupId.toString()).execute();
+			handle.createUpdate("DELETE FROM " + socialTable("friend_groups") + " WHERE id = :id AND owner = :owner")
+					.bind("id", groupId.toString()).bind("owner", owner.toString()).execute();
+		});
+	}
+
+	@Override
+	public void moveFriendToGroup(UUID owner, UUID friend, UUID groupId) {
+		connectionFactory.getJdbi().useTransaction(handle -> {
+			removeFriendFromGroups(handle, owner, friend);
+			handle.createUpdate("INSERT INTO " + socialTable("friend_group_members") + " (group_id, friend) VALUES (:id, :friend)")
+					.bind("id", groupId.toString()).bind("friend", friend.toString()).execute();
+		});
+	}
+
+	private void removeFriendFromGroups(Handle handle, UUID owner, UUID friend) {
+		for (Map<String, Object> row : handle.createQuery("SELECT id FROM " + socialTable("friend_groups") + " WHERE owner = :owner")
+				.bind("owner", owner.toString()).mapToMap().list()) {
+			handle.createUpdate("DELETE FROM " + socialTable("friend_group_members") + " WHERE group_id = :id AND friend = :friend")
+					.bind("id", String.valueOf(row.get("id"))).bind("friend", friend.toString()).execute();
+		}
+	}
+
+	private String socialTable(String name) {
+		return ConfigMain.STORAGE_SETTINGS_GENERAL_SQL_PREFIX + name;
+	}
+
+	private String[] friendshipPair(UUID first, UUID second) {
+		String a = first.toString();
+		String b = second.toString();
+		return a.compareTo(b) < 0 ? new String[] { a, b } : new String[] { b, a };
 	}
 	
 	@Override

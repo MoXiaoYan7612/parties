@@ -11,6 +11,7 @@ import com.alessiodp.parties.common.configuration.PartiesConstants;
 import com.alessiodp.parties.common.configuration.data.ConfigMain;
 import com.alessiodp.parties.common.messaging.CommonListener;
 import com.alessiodp.parties.common.messaging.PartiesPacket;
+import com.alessiodp.parties.common.friends.FriendPacketHandler;
 import com.alessiodp.parties.velocity.commands.sub.VelocityCommandDebug;
 import com.alessiodp.parties.velocity.configuration.VelocityPartiesConfigurationManager;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +37,7 @@ public class VelocityPartiesBungeecordListener extends VelocityBungeecordListene
 					commonListener.handleUpdateParty(packet.getParty());
 					break;
 				case UPDATE_PLAYER:
-					commonListener.handleUpdateParty(packet.getPlayer());
+					commonListener.handleUpdatePlayer(packet.getPlayer());
 					break;
 				case CREATE_PARTY:
 					commonListener.handlePostPartyCreate(packet.getParty(), packet.getPlayer(), true);
@@ -73,6 +74,9 @@ public class VelocityPartiesBungeecordListener extends VelocityBungeecordListene
 					break;
 				case DEBUG_BUNGEECORD:
 					handleDebugBungeecord(packet);
+					break;
+				case FRIEND_ACTION:
+					FriendPacketHandler.handle((PartiesPlugin) plugin, packet);
 					break;
 				default:
 					// Nothing to do

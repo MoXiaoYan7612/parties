@@ -11,6 +11,7 @@ import com.alessiodp.parties.common.configuration.PartiesConstants;
 import com.alessiodp.parties.common.configuration.data.ConfigMain;
 import com.alessiodp.parties.common.configuration.data.Messages;
 import com.alessiodp.parties.common.events.EventManager;
+import com.alessiodp.parties.common.friends.FriendManager;
 import com.alessiodp.parties.common.parties.ColorManager;
 import com.alessiodp.parties.common.parties.CooldownManager;
 import com.alessiodp.parties.common.parties.ExpManager;
@@ -42,6 +43,7 @@ public abstract class PartiesPlugin extends ADPPlugin {
 	@Getter protected PartyManager partyManager;
 	@Getter protected PlayerManager playerManager;
 	@Getter protected RankManager rankManager;
+	@Getter protected FriendManager friendManager;
 	
 	@Getter protected CooldownManager cooldownManager;
 	@Getter protected EventManager eventManager;
@@ -76,6 +78,7 @@ public abstract class PartiesPlugin extends ADPPlugin {
 		api = new ApiHandler(this, initApiOptions());
 		colorManager = new ColorManager();
 		cooldownManager = new CooldownManager(this);
+		friendManager = new FriendManager(this);
 		expManager = new ExpManager(this);
 		playerUtils = new PartiesPlayerUtils(this);
 		rankManager = new RankManager(this);

@@ -1,6 +1,7 @@
 package com.alessiodp.parties.common.api;
 
 import com.alessiodp.parties.api.interfaces.PartiesOptions;
+import com.alessiodp.parties.api.interfaces.FriendsAPI;
 import com.alessiodp.parties.common.PartiesPlugin;
 import com.alessiodp.parties.common.parties.objects.PartyImpl;
 import com.alessiodp.parties.common.players.objects.PartyPlayerImpl;
@@ -39,6 +40,11 @@ public class ApiHandler implements PartiesAPI {
 	@Override
 	public boolean isBungeeCordEnabled() {
 		return plugin.isBungeeCordEnabled();
+	}
+
+	@Override
+	public @NotNull FriendsAPI getFriends() {
+		return plugin.getFriendManager();
 	}
 	
 	@Override

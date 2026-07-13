@@ -1,0 +1,21 @@
+package com.alessiodp.parties.api.enums;
+
+/** Result of a social action. */
+public enum FriendResult {
+	SUCCESS,
+	DISABLED,
+	SELF,
+	NOT_FOUND,
+	ALREADY_FRIENDS,
+	NOT_FRIENDS,
+	ALREADY_PENDING,
+	NO_REQUEST,
+	LIMIT_REACHED,
+	BLOCKED,
+	DO_NOT_DISTURB,
+	COOLDOWN,
+	INVALID_NAME,
+	INVALID_MESSAGE,
+	GROUP_LIMIT_REACHED,
+	GROUP_NOT_FOUND
+}

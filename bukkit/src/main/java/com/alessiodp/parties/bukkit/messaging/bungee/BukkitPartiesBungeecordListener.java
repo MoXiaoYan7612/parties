@@ -12,6 +12,7 @@ import com.alessiodp.parties.bukkit.addons.external.DynmapHandler;
 import com.alessiodp.parties.bukkit.commands.sub.BukkitCommandHome;
 import com.alessiodp.parties.bukkit.commands.sub.BukkitCommandSetHome;
 import com.alessiodp.parties.bukkit.messaging.BukkitPartiesMessageDispatcher;
+import com.alessiodp.parties.bukkit.utils.BukkitCompatibility;
 import com.alessiodp.parties.common.PartiesPlugin;
 import com.alessiodp.parties.common.configuration.PartiesConfigurationManager;
 import com.alessiodp.parties.common.configuration.PartiesConstants;
@@ -259,7 +260,7 @@ public class BukkitPartiesBungeecordListener extends BukkitBungeecordListener {
 					
 					Player bukkitTargetPlayer = Bukkit.getPlayer(targetUuid);
 					if (bukkitTargetPlayer != null) {
-						plugin.getScheduler().getSyncExecutor().execute(() -> ((BukkitUser) user).teleportAsync(bukkitTargetPlayer.getLocation()));
+						plugin.getScheduler().getSyncExecutor().execute(() -> BukkitCompatibility.teleport(Bukkit.getPlayer(packet.getPlayer()), bukkitTargetPlayer.getLocation()));
 					}
 					
 					plugin.getLoggerManager().logDebug(String.format(PartiesConstants.DEBUG_MESSAGING_LISTEN_TELEPORT,

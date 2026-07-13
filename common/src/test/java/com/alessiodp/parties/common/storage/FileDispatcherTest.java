@@ -13,6 +13,8 @@ import com.alessiodp.parties.common.parties.PartyManager;
 import com.alessiodp.parties.common.parties.objects.PartyImpl;
 import com.alessiodp.parties.common.players.PlayerManager;
 import com.alessiodp.parties.common.players.objects.PartyPlayerImpl;
+import com.alessiodp.parties.common.friends.objects.FriendGroupImpl;
+import com.alessiodp.parties.common.friends.objects.FriendRequestImpl;
 import com.alessiodp.parties.common.storage.dispatchers.PartiesYAMLDispatcher;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -99,6 +101,28 @@ public class FileDispatcherTest {
 		return ret;
 	}
 	
+	@Test
+	public void testFriends() {
+		PartiesYAMLDispatcher dispatcher = getFileDispatcher();
+		UUID first = UUID.randomUUID();
+		UUID second = UUID.randomUUID();
+		long createdAt = System.currentTimeMillis();
+
+		dispatcher.addFriendship(first, second, createdAt);
+		dispatcher.setFriendNote(first, second, "Builder");
+		assertTrue(dispatcher.areFriends(first, second));
+		assertEquals(createdAt, dispatcher.getFriendEntries(first).get(0).getCreatedAt());
+		assertEquals("Builder", dispatcher.getFriendEntries(first).get(0).getNote());
+		dispatcher.saveFriendRequest(new FriendRequestImpl(second, first, createdAt + 60000));
+		assertEquals(1, dispatcher.getIncomingFriendRequests(first).size());
+
+		FriendGroupImpl group = new FriendGroupImpl(UUID.randomUUID(), first, "Team", Collections.singleton(second));
+		dispatcher.saveFriendGroup(group);
+		dispatcher.removeFriendship(first, second);
+		assertTrue(dispatcher.getFriendGroups(first).get(0).getMembers().isEmpty());
+		dispatcher.stop();
+	}
+
 	@Test
 	public void testPlayer() {
 		PartiesYAMLDispatcher dispatcher = getFileDispatcher();

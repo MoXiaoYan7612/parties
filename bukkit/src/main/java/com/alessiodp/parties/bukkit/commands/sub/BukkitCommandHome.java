@@ -9,6 +9,7 @@ import com.alessiodp.parties.api.events.common.player.IPlayerPreHomeEvent;
 import com.alessiodp.parties.api.interfaces.PartyHome;
 import com.alessiodp.parties.bukkit.addons.external.EssentialsHandler;
 import com.alessiodp.parties.bukkit.tasks.BukkitHomeDelayTask;
+import com.alessiodp.parties.bukkit.utils.BukkitCompatibility;
 import com.alessiodp.parties.common.PartiesPlugin;
 import com.alessiodp.parties.common.commands.sub.CommandHome;
 import com.alessiodp.parties.common.configuration.PartiesConstants;
@@ -19,6 +20,7 @@ import com.alessiodp.parties.common.tasks.HomeDelayTask;
 import com.alessiodp.parties.common.players.objects.PartyPlayerImpl;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.entity.Player;
 
 public class BukkitCommandHome extends CommandHome {
 	
@@ -64,18 +66,15 @@ public class BukkitCommandHome extends CommandHome {
 			plugin.getScheduler().getSyncExecutor().execute(() -> {
 				EssentialsHandler.updateLastTeleportLocation(player.getPlayerUUID());
 				
-				bukkitUser.teleportAsync(location).thenAccept(result -> {
-					if (result) {
+				Player bukkitPlayer = Bukkit.getPlayer(player.getPlayerUUID());
+				if (BukkitCompatibility.teleport(bukkitPlayer, location)) {
 						player.sendMessage(message);
 						
 						IPlayerPostHomeEvent partiesPostHomeEvent = plugin.getEventManager().preparePlayerPostHomeEvent(player, party, home);
 						plugin.getEventManager().callEvent(partiesPostHomeEvent);
 						
 						plugin.getLoggerManager().logDebug(String.format(PartiesConstants.DEBUG_TASK_TELEPORT_DONE, player.getPlayerUUID()), true);
-					} else {
-						plugin.getLoggerManager().logError(String.format(PartiesConstants.DEBUG_TELEPORT_ASYNC, player.getPlayerUUID()));
-					}
-				});
+				} else plugin.getLoggerManager().logError(String.format(PartiesConstants.DEBUG_TELEPORT_ASYNC, player.getPlayerUUID()));
 			});
 		} else
 			plugin.getLoggerManager().logDebug(String.format(PartiesConstants.DEBUG_API_HOMEEVENT_DENY,

@@ -41,6 +41,11 @@ public enum PartiesPermission implements ADPPermission {
 	USER_SETHOME		("parties.user.sethome"),
 	USER_TAG			("parties.user.tag"),
 	USER_TELEPORT		("parties.user.teleport"),
+	USER_MENU			("parties.user.menu"),
+	USER_FRIENDS		("parties.user.friends"),
+	USER_FRIENDS_REQUEST("parties.user.friends.request"),
+	USER_FRIENDS_MESSAGE("parties.user.friends.message"),
+	USER_FRIENDS_TELEPORT("parties.user.friends.teleport"),
 	// Bukkit
 	USER_CLAIM			("parties.user.claim"),
 	
@@ -74,6 +79,8 @@ public enum PartiesPermission implements ADPPermission {
 	ADMIN_SPY					("parties.admin.spy"),
 	ADMIN_TAG_OTHERS			("parties.admin.tag.others"),
 	ADMIN_VERSION				("parties.admin.version"),
+	ADMIN_MENU					("parties.admin.menu"),
+	ADMIN_FRIENDS				("parties.admin.friends"),
 	// Bukkit
 	ADMIN_VAULT_BYPASS			("parties.admin.vault.bypass");
 	

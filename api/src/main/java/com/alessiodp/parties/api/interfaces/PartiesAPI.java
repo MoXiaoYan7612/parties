@@ -10,6 +10,8 @@ import java.util.Set;
 import java.util.UUID;
 
 public interface PartiesAPI {
+	/** Access the social/friends service. */
+	@NotNull FriendsAPI getFriends();
 	
 	/**
 	 * Get main plugin options

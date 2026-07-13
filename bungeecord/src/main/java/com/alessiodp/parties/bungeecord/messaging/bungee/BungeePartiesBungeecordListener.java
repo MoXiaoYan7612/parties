@@ -12,6 +12,7 @@ import com.alessiodp.parties.common.PartiesPlugin;
 import com.alessiodp.parties.common.configuration.PartiesConstants;
 import com.alessiodp.parties.common.messaging.CommonListener;
 import com.alessiodp.parties.common.messaging.PartiesPacket;
+import com.alessiodp.parties.common.friends.FriendPacketHandler;
 import org.jetbrains.annotations.NotNull;
 
 public class BungeePartiesBungeecordListener extends BungeeBungeecordListener {
@@ -72,6 +73,9 @@ public class BungeePartiesBungeecordListener extends BungeeBungeecordListener {
 					break;
 				case DEBUG_BUNGEECORD:
 					handleDebugBungeecord(packet);
+					break;
+				case FRIEND_ACTION:
+					FriendPacketHandler.handle((PartiesPlugin) plugin, packet);
 					break;
 				default:
 					// Nothing to do

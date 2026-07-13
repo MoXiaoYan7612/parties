@@ -8,9 +8,13 @@ import com.alessiodp.parties.bukkit.commands.sub.BukkitCommandSetHome;
 import com.alessiodp.parties.bukkit.commands.sub.BukkitCommandTeleport;
 import com.alessiodp.parties.bukkit.configuration.data.BukkitConfigMain;
 import com.alessiodp.parties.bukkit.configuration.data.BukkitConfigParties;
+import com.alessiodp.parties.bukkit.configuration.data.BukkitMenus;
+import com.alessiodp.parties.bukkit.BukkitPartiesPlugin;
 import com.alessiodp.parties.common.PartiesPlugin;
 import com.alessiodp.parties.common.commands.main.CommandParty;
 import com.alessiodp.parties.common.configuration.data.ConfigMain;
+import com.alessiodp.core.common.user.User;
+import org.bukkit.Bukkit;
 
 public class BukkitCommandParty extends CommandParty {
 	
@@ -42,5 +46,17 @@ public class BukkitCommandParty extends CommandParty {
 			if (BukkitConfigParties.ADDITIONAL_TELEPORT_ENABLE)
 				super.register(new BukkitCommandTeleport(plugin, this));
 		}
+	}
+
+	@Override
+	public boolean onCommand(User sender, String command, String[] args) {
+		if (sender.isPlayer() && args.length == 0 && BukkitMenus.ENABLE && sender.hasPermission("parties.user.menu")) {
+			org.bukkit.entity.Player player = Bukkit.getPlayer(sender.getUUID());
+			if (player != null) {
+				((BukkitPartiesPlugin) plugin).getMenuManager().openMain(player);
+				return true;
+			}
+		}
+		return super.onCommand(sender, command, args);
 	}
 }

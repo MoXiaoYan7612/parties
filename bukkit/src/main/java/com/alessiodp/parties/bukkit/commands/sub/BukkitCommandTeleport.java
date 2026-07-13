@@ -8,6 +8,7 @@ import com.alessiodp.parties.api.events.common.player.IPlayerPreTeleportEvent;
 import com.alessiodp.parties.bukkit.addons.external.EssentialsHandler;
 import com.alessiodp.parties.bukkit.parties.objects.BukkitPartyTeleportRequest;
 import com.alessiodp.parties.bukkit.tasks.BukkitTeleportDelayTask;
+import com.alessiodp.parties.bukkit.utils.BukkitCompatibility;
 import com.alessiodp.parties.common.PartiesPlugin;
 import com.alessiodp.parties.common.commands.sub.CommandTeleport;
 import com.alessiodp.parties.common.configuration.PartiesConstants;
@@ -91,16 +92,13 @@ public class BukkitCommandTeleport extends CommandTeleport {
 				plugin.getScheduler().getSyncExecutor().execute(() -> {
 					EssentialsHandler.updateLastTeleportLocation(bukkitUser.getUUID());
 					
-					bukkitUser.teleportAsync(location).thenAccept(result -> {
-						if (result) {
+					Player bukkitPlayer = Bukkit.getPlayer(player.getPlayerUUID());
+					if (BukkitCompatibility.teleport(bukkitPlayer, location)) {
 							player.sendMessage(Messages.ADDCMD_TELEPORT_PLAYER_TELEPORTED, targetPlayer);
 							
 							IPlayerPostTeleportEvent partiesPostTeleportEvent = plugin.getEventManager().preparePlayerPostTeleportEvent(player, party, location);
 							plugin.getEventManager().callEvent(partiesPostTeleportEvent);
-						} else {
-							plugin.getLoggerManager().logError(PartiesConstants.DEBUG_TELEPORT_ASYNC);
-						}
-					});
+					} else plugin.getLoggerManager().logError(PartiesConstants.DEBUG_TELEPORT_ASYNC);
 				});
 			} else
 				plugin.getLoggerManager().logDebug(String.format(PartiesConstants.DEBUG_API_TELEPORTEVENT_DENY,

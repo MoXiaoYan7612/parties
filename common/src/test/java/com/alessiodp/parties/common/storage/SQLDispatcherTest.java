@@ -16,6 +16,8 @@ import com.alessiodp.parties.common.parties.PartyManager;
 import com.alessiodp.parties.common.parties.objects.PartyImpl;
 import com.alessiodp.parties.common.players.PlayerManager;
 import com.alessiodp.parties.common.players.objects.PartyPlayerImpl;
+import com.alessiodp.parties.common.friends.objects.FriendGroupImpl;
+import com.alessiodp.parties.common.friends.objects.FriendRequestImpl;
 import com.alessiodp.parties.common.storage.dispatchers.PartiesSQLDispatcher;
 import com.alessiodp.parties.common.storage.sql.dao.parties.H2PartiesDao;
 import com.alessiodp.parties.common.storage.sql.dao.parties.PartiesDao;
@@ -199,6 +201,34 @@ public class SQLDispatcherTest {
 		return null;
 	}
 	
+	@Test
+	public void testFriends() {
+		PartiesSQLDispatcher dispatcher = getSQLDispatcherH2();
+		UUID first = UUID.randomUUID();
+		UUID second = UUID.randomUUID();
+		long createdAt = System.currentTimeMillis();
+
+		dispatcher.addFriendship(first, second, createdAt);
+		assertTrue(dispatcher.areFriends(first, second));
+		assertEquals(1, dispatcher.getFriendEntries(first).size());
+		assertEquals(second, dispatcher.getFriendEntries(first).get(0).getPlayerUUID());
+		assertEquals(createdAt, dispatcher.getFriendEntries(first).get(0).getCreatedAt());
+
+		dispatcher.setFriendNote(first, second, "Builder");
+		assertEquals("Builder", dispatcher.getFriendEntries(first).get(0).getNote());
+		dispatcher.saveFriendRequest(new FriendRequestImpl(second, first, createdAt + 60000));
+		assertEquals(1, dispatcher.getIncomingFriendRequests(first).size());
+
+		FriendGroupImpl group = new FriendGroupImpl(UUID.randomUUID(), first, "Team", Collections.singleton(second));
+		dispatcher.saveFriendGroup(group);
+		assertEquals(1, dispatcher.getFriendGroups(first).size());
+		assertTrue(dispatcher.getFriendGroups(first).get(0).getMembers().contains(second));
+		dispatcher.removeFriendship(first, second);
+		assertFalse(dispatcher.areFriends(first, second));
+		assertTrue(dispatcher.getFriendGroups(first).get(0).getMembers().isEmpty());
+		dispatcher.stop();
+	}
+
 	@Test
 	public void testPlayer(@TempDir Path tempDir) {
 		PartiesSQLDispatcher dispatcher = getSQLDispatcherH2();

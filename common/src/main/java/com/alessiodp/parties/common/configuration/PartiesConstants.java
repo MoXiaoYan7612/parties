@@ -26,6 +26,8 @@ public class PartiesConstants {
 	public static final int VERSION_VELOCITY_CONFIG_PARTIES = 2;
 	public static final int VERSION_VELOCITY_MESSAGES = 2;
 	public static final int VERSION_DATABASE_YAML = 2;
+	public static final int VERSION_CONFIG_FRIENDS = 2;
+	public static final int VERSION_BUKKIT_MENUS = 1;
 	
 	
 	// Debug messages
