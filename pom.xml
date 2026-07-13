@@ -101,7 +101,7 @@
 		<libs.griefDefender>2.1.0-SNAPSHOT</libs.griefDefender>
 		<libs.griefPrevention>16.17.1</libs.griefPrevention>
 		<libs.lastLoginApi>1.7.4</libs.lastLoginApi>
-		<libs.luckperms>5.4</libs.luckperms>
+		<libs.luckperms>5.5</libs.luckperms>
 		<libs.magic>10.2</libs.magic>
 		<libs.placeholderApi>2.11.6</libs.placeholderApi>
 		<libs.premiumVanish>2.9.18-2</libs.premiumVanish>
