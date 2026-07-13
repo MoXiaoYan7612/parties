@@ -83,7 +83,7 @@
 		<libs.adpcore>1.8.10</libs.adpcore>
 		<libs.api.spigot>26.1-R0.1-SNAPSHOT</libs.api.spigot>
 		<libs.api.bungeecord>1.21-R0.4-SNAPSHOT</libs.api.bungeecord>
-		<libs.api.velocity>3.5.0-SNAPSHOT</libs.api.velocity>
+		<libs.api.velocity>3.5.1</libs.api.velocity>
 		<!-- ADP Core Test Libraries -->
 		<libs.h2>1.4.200</libs.h2>
 		<libs.hikaricp>5.0.1</libs.hikaricp>
